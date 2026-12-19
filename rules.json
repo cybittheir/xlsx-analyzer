@@ -1,0 +1,280 @@
+{
+  "tables": {
+    "vservers": {
+      "title": "Рекордеры (cameras *.xlsx)",
+      "description": "Файлы cameras *.xlsx: заполненность рекордеров потоками камер — количество камер по рекордерам (2D).",
+      "rules": [
+        {
+          "sheet": "All_Cameras_And_Recs",
+          "columns": ["vServer", "cameras"],
+          "condition": {
+            "type": "object_count",
+            "group_field": "vServer",
+            "count_field": "cameras"
+          },
+          "display": {
+            "label": "Количество камер в Нетрис по рекордерам",
+            "operator": "none",
+            "better": "higher"
+          }
+        },
+        {
+          "sheet": "DCI_Cameras_and_Recs",
+          "columns": ["vServer", "cameras"],
+          "condition": {
+            "logic": "all",
+            "conditions": [
+              {"type": "object_count", "group_field": "vServer", "count_field": "cameras"},
+              {"type": "value_contains", "field": "vServer", "value": "10.78.0."}
+            ]
+          },
+          "display": {
+            "label": "Количество камер по рекордерам ЦОД",
+            "operator": "none",
+            "better": "higher"
+          }
+        }
+      ]
+    },
+
+    "cameras": {
+      "title": "Камеры (Детальный отчет)",
+      "description": "Файлы «Детальный отчет. Целостность видеоархива»: детальные строки по камерам сохраняются один раз как 3D-база; 2D-таблицы строятся анализатором по правилам аналитики (раздел analytics).",
+      "rules": [
+        {
+          "sheet": "Камеры",
+          "dimension": 3,
+          "columns": [
+            "recorder",
+            "camera",
+            "archiveLength",
+            "operator",
+            "condition",
+            "begin_Time",
+            "intervals",
+            "periods",
+            "duration",
+            "available"
+          ],
+          "condition": {"type": "always"},
+          "display": {
+            "label": "Камеры — база 3D",
+            "operator": "none",
+            "better": "none"
+          }
+        }
+      ]
+    }
+  },
+
+  "analytics": {
+    "archives": {
+      "title": "Архивы камер — 2D-сводки по рекордерам",
+      "description": "Компоновка 2D-таблиц из 3D-базы «Камеры»: количество камер по рекордерам по условиям архива и даты периодов по камерам.",
+      "source_table": "cameras",
+      "rules": [
+        {
+          "sheet": "AllRecCameras",
+          "columns": ["recorder", "camera"],
+          "condition": {
+            "type": "object_count",
+            "group_field": "recorder",
+            "count_field": "camera"
+          },
+          "display": {
+            "label": "Все регистраторы",
+            "operator": "none",
+            "better": "none"
+          }
+        },
+        {
+          "sheet": "RecCameras",
+          "columns": ["recorder", "camera"],
+          "condition": {
+            "logic": "all",
+            "conditions": [
+              {"type": "value_contains", "field": "recorder", "value": "10.78.0."},
+              {"type": "object_count", "group_field": "recorder", "count_field": "camera"}
+            ]
+          },
+          "display": {
+            "label": "Всего камер на рекордерах",
+            "operator": "none",
+            "better": "higher"
+          }
+        },
+        {
+          "sheet": "Без_последнего_дня",
+          "columns": ["recorder", "camera", "intervals", "periods", "begin_Time"],
+          "condition": {
+            "logic": "all",
+            "conditions": [
+              {"type": "value_contains", "field": "recorder", "value": "10.78.0."},
+              {"type": "no_interval_last_day"},
+              {"type": "object_count", "group_field": "recorder", "count_field": "camera"}
+            ]
+          },
+          "display": {
+            "label": "Количество камер на рекордере без последнего дня архива",
+            "operator": "none",
+            "better": "lower"
+          }
+        },
+        {
+          "sheet": "Без_первого_дня",
+          "columns": ["recorder", "camera", "intervals", "periods", "begin_Time"],
+          "condition": {
+            "logic": "all",
+            "conditions": [
+              {"type": "value_contains", "field": "recorder", "value": "10.78.0."},
+              {"type": "no_interval_first_day"},
+              {"type": "object_count", "group_field": "recorder", "count_field": "camera"}
+            ]
+          },
+          "display": {
+            "label": "Количество камер на рекордере без первого дня архива",
+            "operator": "none",
+            "better": "lower"
+          }
+        },
+        {
+          "sheet": "Превышение_периодов",
+          "columns": ["recorder", "camera", "periods"],
+          "condition": {
+            "logic": "all",
+            "conditions": [
+              {"type": "value_contains", "field": "recorder", "value": "10.78.0."},
+              {"type": "value_gt", "field": "periods", "value": 31},
+              {"type": "object_count", "group_field": "recorder", "count_field": "camera"}
+            ]
+          },
+          "display": {
+            "label": "Количество камер на рекордере, у которых количество периодов больше",
+            "operator": "gt",
+            "value": 31,
+            "better": "lower"
+          }
+        },
+        {
+          "sheet": "Потеря архивов",
+          "columns": ["recorder", "camera", "periods"],
+          "condition": {
+            "logic": "all",
+            "conditions": [
+              {"type": "value_contains", "field": "recorder", "value": "10.78.0."},
+              {"type": "value_equals", "field": "periods", "value": "0"},
+              {"type": "object_count", "group_field": "recorder", "count_field": "camera"}
+            ]
+          },
+          "display": {
+            "label": "Количество камер на рекордере, у которых количество периодов равно 0",
+            "operator": "none",
+            "better": "lower"
+          }
+        },
+        {
+          "sheet": "Снижена_доступность",
+          "columns": ["recorder", "camera", "available"],
+          "condition": {
+            "logic": "all",
+            "conditions": [
+              {"type": "value_contains", "field": "recorder", "value": "10.78.0."},
+              {"type": "value_lt", "field": "available", "value": 85},
+              {"type": "object_count", "group_field": "recorder", "count_field": "camera"}
+            ]
+          },
+          "display": {
+            "label": "Количество камер на рекордере, у которых доступность менее 85",
+            "operator": "none",
+            "better": "lower"
+          }
+        },
+        {
+          "sheet": "Снижена_длительность",
+          "columns": ["recorder", "camera", "duration"],
+          "condition": {
+            "logic": "all",
+            "conditions": [
+              {"type": "value_contains", "field": "recorder", "value": "10.78.0."},
+              {"type": "value_lt", "field": "duration", "value": 1600},
+              {"type": "object_count", "group_field": "recorder", "count_field": "camera"}
+            ]
+          },
+          "display": {
+            "label": "Количество камер на рекордере, у которых длительность записи менее 1600 минут",
+            "operator": "none",
+            "better": "lower"
+          }
+        },
+        {
+          "sheet": "Много_периодов_в_последний_день",
+          "columns": ["recorder", "camera", "intervals", "periods", "begin_Time"],
+          "condition": {
+            "logic": "all",
+            "conditions": [
+              {"type": "value_contains", "field": "recorder", "value": "10.78.0."},
+              {"type": "last_day_interval_count", "operator": "gt", "value": 2},
+              {"type": "object_count", "group_field": "recorder", "count_field": "camera"}
+            ]
+          },
+          "display": {
+            "label": "Количество камер на рекордере, у которых в последний день больше 2 периодов",
+            "operator": "gt",
+            "value": 2,
+            "better": "lower"
+          }
+        },
+        {
+          "sheet": "Дни_без_периодов",
+          "columns": ["recorder", "camera", "intervals", "periods", "begin_Time"],
+          "condition": {
+            "logic": "all",
+            "conditions": [
+              {"type": "value_contains", "field": "recorder", "value": "10.78.0."},
+              {"type": "days_without_intervals", "operator": "gt", "value": 0},
+              {"type": "object_count", "group_field": "recorder", "count_field": "camera"}
+            ]
+          },
+          "display": {
+            "label": "Количество камер на рекордере, у которых есть дни без периодов",
+            "operator": "gt",
+            "value": 0,
+            "better": "lower"
+          }
+        },
+        {
+          "sheet": "Первая_дата_периода",
+          "columns": ["camera", "first_interval_day"],
+          "condition": {
+            "logic": "all",
+            "conditions": [
+              {"type": "value_contains", "field": "recorder", "value": "10.78.0."},
+              {"type": "value_gt", "field": "first_interval_day", "value": 0}
+            ]
+          },
+          "display": {
+            "label": "Первая дата периода по камерам, дней от начала выборки",
+            "operator": "none",
+            "better": "none"
+          }
+        },
+        {
+          "sheet": "Последняя_дата_периода",
+          "columns": ["camera", "last_interval_day"],
+          "condition": {
+            "logic": "all",
+            "conditions": [
+              {"type": "value_contains", "field": "recorder", "value": "10.78.0."},
+              {"type": "value_gt", "field": "last_interval_day", "value": 0}
+            ]
+          },
+          "display": {
+            "label": "Последняя дата периода по камерам, дней до конца выборки",
+            "operator": "none",
+            "better": "none"
+          }
+        }
+      ]
+    }
+  }
+}

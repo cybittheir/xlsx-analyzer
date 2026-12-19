@@ -1,0 +1,35 @@
+{
+  "source_sheet": "Данные",
+  "fields": {
+    "recorder": "IP-адрес рекордера",
+    "camera": "Название камеры",
+    "archiveLength": "Глубина архива(в часах)",
+    "operator": "Состояние трансляции",
+    "condition": "Состояние записи архива",
+    "begin_Time": "Дата начала архива",
+    "intervals": "Доступные периоды записи",
+    "periods": "Количество периодов записи",
+    "duration": "Продолжительность записи(в минутах)",
+    "available": "Доступность архива в %"
+  },
+  "time_fields": {
+    "begin": "begin_Time",
+    "intervals": "intervals"
+  },
+  "date_layouts": [
+    "2006-01-02 15:04:05",
+    "02.01.2006 15:04:05",
+    "2006-01-02",
+    "02.01.2006"
+  ],
+  "list_separator": ",",
+  "tables": {
+    "vservers": {
+      "source_sheet": "Данные",
+      "fields": {
+        "vServer": "videoServer",
+        "cameras": "name"
+      }
+    }
+  }
+}

@@ -1,0 +1,1109 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>XLSX Analyzer</title>
+<style>
+:root {
+	--bg: #f4f6f8;
+	--card: #ffffff;
+	--text: #17212b;
+	--muted: #667785;
+	--line: #d9e0e6;
+	--accent: #2563eb;
+	--header: #111827;
+}
+* { box-sizing: border-box; }
+body {
+	margin: 0;
+	font-family: "Segoe UI", Arial, sans-serif;
+	background: var(--bg);
+	color: var(--text);
+}
+.topbar {
+	display: flex;
+	align-items: center;
+	gap: 32px;
+	padding: 0 28px;
+	height: 58px;
+	background: var(--header);
+	color: white;
+}
+.logo { font-size: 19px; font-weight: 700; white-space: nowrap; }
+.version { margin-left: 12px; font-size: 12px; font-weight: 400; color: #94a3b8; white-space: nowrap; }
+.menu { display: flex; gap: 4px; height: 100%; }
+.menu button {
+	height: 100%;
+	padding: 0 18px;
+	border: 0;
+	background: transparent;
+	color: #cbd5e1;
+	font-size: 14px;
+	cursor: pointer;
+	border-bottom: 3px solid transparent;
+}
+.menu button:hover { color: white; background: rgba(255, 255, 255, 0.06); }
+.menu button.active { color: white; border-bottom-color: #60a5fa; }
+.import-link {
+	margin-left: auto;
+	padding: 7px 14px;
+	border: 1px solid #475569;
+	border-radius: 7px;
+	color: #e2e8f0;
+	text-decoration: none;
+	font-size: 14px;
+}
+.import-link:hover { background: rgba(255, 255, 255, 0.08); color: white; }
+main { max-width: 1500px; margin: 26px auto; padding: 0 20px 50px; }
+.page { display: none; }
+.page.active { display: block; }
+.card {
+	background: var(--card);
+	border: 1px solid var(--line);
+	border-radius: 10px;
+	padding: 22px;
+	margin-bottom: 20px;
+}
+h1 { margin: 0 0 6px; font-size: 22px; }
+.subtitle { margin: 0 0 22px; color: var(--muted); font-size: 14px; line-height: 1.5; }
+.toolbar {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	margin-bottom: 18px;
+}
+.toolbar-row {
+	display: flex;
+	gap: 12px 18px;
+	align-items: center;
+	flex-wrap: wrap;
+}
+.cross-link {
+	display: inline-flex;
+	align-items: center;
+	padding: 8px 12px;
+	border: 1px solid #bfdbfe;
+	border-radius: 7px;
+	background: #eff6ff;
+	color: #1d4ed8;
+	font-size: 14px;
+	text-decoration: none;
+	white-space: nowrap;
+}
+.cross-link:hover { background: #dbeafe; text-decoration: underline; }
+.cross-link[hidden] { display: none; }
+select, input[type="date"] {
+	padding: 8px 12px;
+	border: 1px solid var(--line);
+	border-radius: 7px;
+	background: white;
+	min-width: 240px;
+	max-width: 100%;
+	font-size: 14px;
+	font-family: inherit;
+}
+input[type="date"] { min-width: 170px; }
+.toolbar label { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; }
+#tableRules, #graphRules { max-width: 360px; }
+.dataset-label { flex: 1 1 460px; min-width: 0; }
+.dataset-label select { flex: 1 1 auto; min-width: 220px; width: auto; }
+.nav-btn {
+	padding: 8px 12px;
+	border: 1px solid var(--line);
+	border-radius: 7px;
+	background: white;
+	color: var(--text);
+	cursor: pointer;
+	font-size: 14px;
+	line-height: 1.2;
+}
+.nav-btn:hover:not(:disabled) { background: #f1f5f9; }
+.nav-btn:disabled { opacity: 0.4; cursor: default; }
+.range-info { font-size: 13px; color: var(--muted); }
+.analysis-status {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	margin: 0 0 14px;
+	padding: 10px 12px;
+	border-left: 4px solid var(--accent);
+	background: #eff6ff;
+	border-radius: 6px;
+	font-size: 14px;
+	color: #1e3a8a;
+}
+.analysis-status[hidden] { display: none; }
+.analysis-status.done { border-left-color: #16a34a; background: #f0fdf4; color: #166534; }
+.analysis-status.error { border-left-color: #dc2626; background: #fef2f2; color: #991b1b; }
+.status-stage { flex: 1; }
+.status-time { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
+.status-spinner {
+	width: 13px;
+	height: 13px;
+	flex: none;
+	border: 2px solid currentColor;
+	border-right-color: transparent;
+	border-radius: 50%;
+	animation: status-spin 0.8s linear infinite;
+}
+.analysis-status.done .status-spinner,
+.analysis-status.error .status-spinner { display: none; }
+@keyframes status-spin { to { transform: rotate(360deg); } }
+.rule-info {
+	margin-bottom: 14px;
+	padding: 10px 12px;
+	border-left: 4px solid var(--accent);
+	background: #f8fafc;
+	border-radius: 6px;
+	font-size: 14px;
+	line-height: 1.5;
+	color: #334155;
+}
+.rule-info:empty { display: none; }
+.rule-info .hint { color: var(--muted); font-size: 13px; margin-top: 4px; }
+.table-wrap {
+	overflow: auto;
+	max-height: 68vh;
+	border: 1px solid var(--line);
+	border-radius: 8px;
+}
+table.data {
+	border-collapse: separate;
+	border-spacing: 0;
+	font-size: 13px;
+	min-width: 100%;
+}
+table.data th, table.data td {
+	border-right: 1px solid var(--line);
+	border-bottom: 1px solid var(--line);
+	padding: 7px 10px;
+	text-align: right;
+	white-space: nowrap;
+}
+table.data th:first-child, table.data td:first-child {
+	text-align: left;
+	position: sticky;
+	left: 0;
+	background: #f9fafb;
+	z-index: 2;
+}
+table.data td.text { text-align: left; }
+table.data thead th { position: sticky; top: 0; background: #eef2f6; z-index: 3; }
+table.data thead th:first-child { z-index: 4; }
+table.data td.empty { color: #9ca3af; text-align: center; }
+#chart { width: 100%; height: 460px; display: block; margin-top: 12px; }
+#legend {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 12px;
+	margin-top: 14px;
+	font-size: 12px;
+	color: var(--muted);
+}
+.legend-item { display: flex; gap: 6px; align-items: center; cursor: pointer; user-select: none; }
+.legend-item input[type="checkbox"] { margin: 0; cursor: pointer; }
+.legend-color { width: 16px; height: 4px; border-radius: 2px; }
+.empty-state { padding: 30px; text-align: center; color: var(--muted); font-size: 14px; }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+	<div class="logo">XLSX Analyzer<span class="version"><!--VERSION--></span></div>
+	<nav class="menu">
+		<button data-page="table" class="active">Таблица</button>
+		<button data-page="graph">График</button>
+	</nav>
+	<!--IMPORT_LINK-->
+</div>
+
+<main>
+	<section class="page active" id="page-table">
+		<div class="card">
+			<h1>Таблица</h1>
+			<p class="subtitle">
+				Объекты по вертикали, даты по горизонтали.
+				Цвет фона показывает изменение относительно предыдущей даты.
+				Для 3D-наборов (например, «Камеры») 2D-таблица строится по выбранным правилам аналитики.
+			</p>
+			<div class="toolbar">
+				<div class="toolbar-row">
+					<label>Правила аналитики: <select id="tableRules"></select></label>
+					<label class="dataset-label">Набор данных: <select id="tableSelect"></select></label>
+					<a class="cross-link" id="tableToGraph" href="#" hidden>График этого набора →</a>
+				</div>
+				<div class="toolbar-row">
+					<label>Дата начала обзора: <input type="date" id="tableStart"></label>
+					<button type="button" class="nav-btn" id="tablePrev" title="Предыдущие 7 дат" aria-label="Предыдущие 7 дат" disabled>←</button>
+					<button type="button" class="nav-btn" id="tableNext" title="Следующие 7 дат" aria-label="Следующие 7 дат" disabled>→</button>
+					<span class="range-info" id="tableRange"></span>
+				</div>
+			</div>
+			<div class="analysis-status" id="tableStatus" hidden>
+				<span class="status-spinner" aria-hidden="true"></span>
+				<span class="status-stage" id="tableStatusStage"></span>
+				<span class="status-time" id="tableStatusTime"></span>
+			</div>
+			<div id="tableRule" class="rule-info"></div>
+			<div id="tableView">
+				<div class="empty-state">Загрузка аналитики…</div>
+			</div>
+		</div>
+	</section>
+
+	<section class="page" id="page-graph">
+		<div class="card">
+			<h1>График</h1>
+			<p class="subtitle">
+				По горизонтали даты, по вертикали значения.
+				Каждая линия — отдельный объект.
+				Для 3D-наборов выберите правила аналитики — график строится по скомпонованной 2D-таблице.
+			</p>
+			<div class="toolbar">
+				<div class="toolbar-row">
+					<label>Правила аналитики: <select id="graphRules"></select></label>
+					<label class="dataset-label">Набор данных: <select id="graphSelect"></select></label>
+					<a class="cross-link" id="graphToTable" href="#" hidden>← Таблица этого набора</a>
+				</div>
+				<div class="toolbar-row">
+					<label>Дата начала обзора: <input type="date" id="graphStart"></label>
+					<button type="button" class="nav-btn" id="graphPrev" title="Предыдущие 7 дат" aria-label="Предыдущие 7 дат" disabled>←</button>
+					<button type="button" class="nav-btn" id="graphNext" title="Следующие 7 дат" aria-label="Следующие 7 дат" disabled>→</button>
+					<span class="range-info" id="graphRange"></span>
+				</div>
+			</div>
+			<div class="analysis-status" id="graphStatus" hidden>
+				<span class="status-spinner" aria-hidden="true"></span>
+				<span class="status-stage" id="graphStatusStage"></span>
+				<span class="status-time" id="graphStatusTime"></span>
+			</div>
+			<div id="graphRule" class="rule-info"></div>
+			<canvas id="chart"></canvas>
+			<div id="legend"></div>
+			<div class="empty-state" id="graphEmpty" style="display:none">Нет импортированных данных.</div>
+		</div>
+	</section>
+</main>
+
+<script>
+const palette = [
+	"#2563eb", "#dc2626", "#16a34a", "#d97706", "#7c3aed",
+	"#0891b2", "#db2777", "#65a30d", "#9333ea", "#ea580c",
+	"#0d9488", "#4f46e5", "#b91c1c", "#15803d", "#a16207",
+	"#6d28d9", "#0e7490", "#be185d", "#4d7c0f", "#c2410c"
+];
+
+const MAX_VIEW_DAYS = 7;
+
+let analyticsRuleSets = [];
+let datasetsByPage = { table: [], graph: [] };
+let currentPage = "table";
+let chartData = null;
+let visibleObjects = new Set();
+
+const $ = id => document.getElementById(id);
+
+function makePageState(prefix) {
+	return {
+		prefix: prefix,
+		rulesEl: $(prefix + "Rules"),
+		datasetEl: $(prefix + "Select"),
+		startEl: $(prefix + "Start"),
+		prevEl: $(prefix + "Prev"),
+		nextEl: $(prefix + "Next"),
+		rangeEl: $(prefix + "Range"),
+		linkEl: $(prefix === "table" ? "tableToGraph" : "graphToTable"),
+		statusEl: $(prefix + "Status"),
+		stageEl: $(prefix + "StatusStage"),
+		timeEl: $(prefix + "StatusTime"),
+		viewStart: "",
+		pendingDatasetKey: "",
+		pendingStart: "",
+		allDates: [],
+		displayedDates: [],
+		runID: 0,
+		timer: null,
+		startedAt: 0,
+		active: false
+	};
+}
+
+const pageStates = {
+	table: makePageState("table"),
+	graph: makePageState("graph")
+};
+
+function formatElapsed(ms) {
+	return (ms / 1000).toFixed(1).replace(".", ",") + " с";
+}
+
+function paintElapsed(state) {
+	if (!state.active) return;
+	state.timeEl.textContent = formatElapsed(performance.now() - state.startedAt);
+}
+
+function startProgress(page, stage) {
+	const state = pageStates[page];
+	if (state.timer) clearInterval(state.timer);
+	state.active = true;
+	state.startedAt = performance.now();
+	state.statusEl.hidden = false;
+	state.statusEl.className = "analysis-status loading";
+	state.stageEl.textContent = stage;
+	state.timeEl.textContent = "0,0 с";
+	state.timer = setInterval(() => paintElapsed(state), 100);
+}
+
+function setStage(page, stage) {
+	const state = pageStates[page];
+	if (!state.active) {
+		startProgress(page, stage);
+		return;
+	}
+	state.stageEl.textContent = stage;
+}
+
+function finishProgress(page, stage, kind) {
+	const state = pageStates[page];
+	if (!state.active) return;
+	if (state.timer) {
+		clearInterval(state.timer);
+		state.timer = null;
+	}
+	const elapsed = performance.now() - state.startedAt;
+	state.active = false;
+	state.statusEl.hidden = false;
+	state.statusEl.className = "analysis-status " + (kind || "done");
+	state.stageEl.textContent = stage || "Готово";
+	state.timeEl.textContent = formatElapsed(elapsed);
+}
+
+function failProgress(page, message) {
+	finishProgress(page, message || "Ошибка", "error");
+}
+
+document.querySelectorAll(".menu button").forEach(button => {
+	button.onclick = () => showPage(button.dataset.page);
+});
+
+async function showPage(page) {
+	currentPage = page;
+
+	document.querySelectorAll(".page").forEach(section => section.classList.remove("active"));
+	document.querySelectorAll(".menu button").forEach(button => {
+		button.classList.toggle("active", button.dataset.page === page);
+	});
+	$("page-" + page).classList.add("active");
+
+	await loadDatasets(page);
+}
+
+function findDataset(page, key) {
+	return (datasetsByPage[page] || []).find(d => String(d.key) === String(key));
+}
+
+function unsupportedMessage(dimension) {
+	if (dimension === 3) {
+		return "Просмотр 3D-набора возможен через правила аналитики.";
+	}
+	return "Просмотр таблиц размерности " + dimension + " пока не реализован.";
+}
+
+function datasetLabel(dataset) {
+	let label = dataset.title || dataset.sheet || ("#" + dataset.id);
+	if (dataset.sheet && dataset.sheet !== label) {
+		label += " (" + dataset.sheet + ")";
+	}
+	if (dataset.dimension !== 2) {
+		label += " — " + dataset.dimension + "D";
+	}
+	if (dataset.analytics_rules) {
+		label = "[" + dataset.analytics_rules + "] " + label;
+	}
+	return label;
+}
+
+function dataUrl(dataset, page, stream) {
+	const state = pageStates[page];
+	const params = new URLSearchParams();
+	params.set("dataset", dataset.id);
+	params.set("days", String(MAX_VIEW_DAYS));
+	if (state.viewStart) params.set("from", state.viewStart);
+	if (dataset.analytics_rules) {
+		params.set("rules", dataset.analytics_rules);
+		params.set("sheet", dataset.sheet);
+		if (stream) params.set("stream", "1");
+	}
+	return "/api/data?" + params.toString();
+}
+
+async function loadAnalyticsRules() {
+	try {
+		const response = await fetch("/api/analytics");
+		if (!response.ok) throw new Error(await response.text());
+		analyticsRuleSets = await response.json();
+	} catch (e) {
+		analyticsRuleSets = [];
+	}
+
+	for (const select of [pageStates.table.rulesEl, pageStates.graph.rulesEl]) {
+		select.innerHTML = "";
+		const none = document.createElement("option");
+		none.value = "";
+		none.textContent = "— без правил аналитики —";
+		select.appendChild(none);
+
+		for (const set of analyticsRuleSets) {
+			const option = document.createElement("option");
+			option.value = set.id;
+			option.textContent = (set.title && set.title !== set.id ? set.title + " (" + set.id + ")" : set.id);
+			select.appendChild(option);
+		}
+		select.value = analyticsRuleSets.length > 0 ? analyticsRuleSets[0].id : "";
+	}
+}
+
+function emptyBlock(page, message) {
+	if (page === "table") {
+		$("tableView").innerHTML = '<div class="empty-state">' + escapeHtml(message) + '</div>';
+		$("tableRule").innerHTML = "";
+	} else {
+		clearChart();
+		$("graphRule").innerHTML = "";
+		showGraphEmpty(message);
+	}
+}
+
+function updateRangeInfo(page) {
+	const state = pageStates[page];
+	const dates = state.displayedDates;
+	const all = state.allDates;
+	if (!dates.length || !all.length) {
+		state.rangeEl.textContent = "";
+		state.prevEl.disabled = true;
+		state.nextEl.disabled = true;
+		return;
+	}
+
+	const firstIndex = all.indexOf(dates[0]);
+	const lastIndex = all.indexOf(dates[dates.length - 1]);
+	state.rangeEl.textContent =
+		"Показаны " + dates.length + " из " + all.length + " дат: " +
+		dates[0] + " — " + dates[dates.length - 1];
+	state.prevEl.disabled = firstIndex <= 0;
+	state.nextEl.disabled = lastIndex >= all.length - 1;
+}
+
+async function fetchStreamData(url, onStage) {
+	const response = await fetch(url, { headers: { "Accept": "application/x-ndjson" } });
+	if (!response.ok) throw new Error(await response.text());
+	if (!response.body || !response.body.getReader) {
+		return await response.json();
+	}
+
+	const reader = response.body.getReader();
+	const decoder = new TextDecoder("utf-8");
+	let buffer = "";
+	let result = null;
+
+	const handleLine = line => {
+		line = line.trim();
+		if (!line) return;
+		let message;
+		try {
+			message = JSON.parse(line);
+		} catch (e) {
+			return;
+		}
+		if (message.stage) onStage(message.stage);
+		if (message.error) {
+			const error = new Error(message.error);
+			error.status = message.status || 0;
+			throw error;
+		}
+		if (message.data) result = message.data;
+	};
+
+	while (true) {
+		const chunk = await reader.read();
+		if (chunk.done) break;
+		buffer += decoder.decode(chunk.value, { stream: true });
+		let index;
+		while ((index = buffer.indexOf("\n")) >= 0) {
+			handleLine(buffer.slice(0, index));
+			buffer = buffer.slice(index + 1);
+		}
+	}
+	buffer += decoder.decode();
+	handleLine(buffer);
+
+	if (!result) throw new Error("Сервер не вернул данные таблицы.");
+	return result;
+}
+
+async function loadDatasets(page) {
+	const state = pageStates[page];
+	const token = ++state.runID;
+	const pendingKey = state.pendingDatasetKey;
+	const pendingStart = state.pendingStart;
+	state.pendingDatasetKey = "";
+	state.pendingStart = "";
+	state.viewStart = "";
+	state.allDates = [];
+	state.displayedDates = [];
+	updateCrossLink(page, null);
+	startProgress(page, "Поиск наборов данных");
+
+	const rulesId = state.rulesEl.value;
+	let response;
+	try {
+		response = await fetch("/api/datasets?rules=" + encodeURIComponent(rulesId));
+	} catch (e) {
+		if (state.runID !== token) return;
+		emptyBlock(page, "Сервер недоступен.");
+		failProgress(page, "Сервер недоступен");
+		return;
+	}
+	if (state.runID !== token) return;
+	if (!response.ok) {
+		const text = await response.text();
+		if (state.runID !== token) return;
+		emptyBlock(page, text);
+		failProgress(page, "Ошибка загрузки данных");
+		return;
+	}
+
+	let list;
+	try {
+		list = await response.json();
+	} catch (e) {
+		if (state.runID !== token) return;
+		emptyBlock(page, "Не удалось разобрать ответ сервера.");
+		failProgress(page, "Ошибка загрузки данных");
+		return;
+	}
+	if (state.runID !== token) return;
+
+	datasetsByPage[page] = list;
+
+	const datasetSelect = state.datasetEl;
+	const previous = datasetSelect.value;
+	datasetSelect.innerHTML = "";
+	for (const dataset of list) {
+		const option = document.createElement("option");
+		option.value = dataset.key;
+		option.textContent = datasetLabel(dataset);
+		datasetSelect.appendChild(option);
+	}
+	const usePending = pendingKey && list.some(d => String(d.key) === String(pendingKey));
+	if (usePending) {
+		datasetSelect.value = pendingKey;
+		state.viewStart = pendingStart || "";
+	} else if (previous && list.some(d => String(d.key) === String(previous))) {
+		datasetSelect.value = previous;
+	}
+
+	if (list.length === 0) {
+		emptyBlock(page, rulesId
+			? "Нет данных для выбранных правил аналитики. Импортируйте исходный файл или выберите другие правила."
+			: "Нет импортированных данных.");
+		state.startEl.value = "";
+		updateRangeInfo(page);
+		updateCrossLink(page, null);
+		finishProgress(page, "Данные не найдены");
+		return;
+	}
+
+	await loadView(page, token, false);
+}
+
+async function loadView(page, token, resetTimer) {
+	const state = pageStates[page];
+	if (token === undefined || token === null) {
+		token = ++state.runID;
+		resetTimer = true;
+	}
+	if (state.runID !== token) return;
+	if (resetTimer) startProgress(page, "Загрузка данных");
+	else setStage(page, "Загрузка данных");
+
+	const dataset = findDataset(page, state.datasetEl.value);
+	updateCrossLink(page, dataset);
+	if (!dataset) {
+		emptyBlock(page, "Набор данных не выбран.");
+		finishProgress(page, "Нет данных");
+		updateRangeInfo(page);
+		return;
+	}
+
+	if (dataset.dimension !== 2) {
+		emptyBlock(page, unsupportedMessage(dataset.dimension));
+		renderRuleInfo(page === "table" ? "tableRule" : "graphRule", dataset.rule, "");
+		state.allDates = [];
+		state.displayedDates = [];
+		state.startEl.value = "";
+		updateRangeInfo(page);
+		finishProgress(page, "Просмотр не реализован");
+		return;
+	}
+
+	let data;
+	try {
+		if (dataset.analytics_rules) {
+			data = await fetchStreamData(dataUrl(dataset, page, true), stage => {
+				if (state.runID === token) setStage(page, stage);
+			});
+		} else {
+			setStage(page, "Загрузка данных из базы");
+			const response = await fetch(dataUrl(dataset, page, false));
+			if (!response.ok) throw new Error(await response.text());
+			data = await response.json();
+		}
+	} catch (e) {
+		if (state.runID !== token) return;
+		emptyBlock(page, e && e.message ? e.message : "Не удалось загрузить данные.");
+		state.allDates = [];
+		state.displayedDates = [];
+		state.startEl.value = "";
+		updateRangeInfo(page);
+		failProgress(page, "Ошибка загрузки");
+		return;
+	}
+	if (state.runID !== token) return;
+
+	state.allDates = (data.all_dates && data.all_dates.length)
+		? data.all_dates.slice()
+		: (data.dates || []).slice();
+	state.displayedDates = (data.dates || []).slice();
+	state.viewStart = state.displayedDates[0] || "";
+
+	if (state.allDates.length > 0) {
+		state.startEl.disabled = false;
+		state.startEl.min = state.allDates[0];
+		state.startEl.max = state.allDates[state.allDates.length - 1];
+		state.startEl.value = state.displayedDates[0] || "";
+	} else {
+		state.startEl.disabled = true;
+		state.startEl.value = "";
+		state.startEl.removeAttribute("min");
+		state.startEl.removeAttribute("max");
+	}
+	updateRangeInfo(page);
+
+	if (page === "table") {
+		renderTable(data);
+	} else {
+		renderChart(data);
+	}
+	finishProgress(page, "Готово");
+}
+
+function loadTable(datasetKey) {
+	const state = pageStates.table;
+	if (datasetKey !== undefined) state.datasetEl.value = datasetKey;
+	return loadView("table");
+}
+
+function loadChart(datasetKey) {
+	const state = pageStates.graph;
+	if (datasetKey !== undefined) state.datasetEl.value = datasetKey;
+	return loadView("graph");
+}
+
+function shiftWindow(page, direction) {
+	const state = pageStates[page];
+	if (!state.allDates.length || !state.displayedDates.length) return;
+
+	const firstIndex = state.allDates.indexOf(state.displayedDates[0]);
+	if (firstIndex < 0) return;
+
+	let newIndex;
+	if (direction < 0) {
+		newIndex = Math.max(0, firstIndex - MAX_VIEW_DAYS);
+	} else {
+		newIndex = firstIndex + MAX_VIEW_DAYS;
+		if (newIndex >= state.allDates.length) return;
+	}
+	if (newIndex === firstIndex) return;
+
+	state.viewStart = state.allDates[newIndex];
+	loadView(page);
+}
+
+function showGraphEmpty(text) {
+	const el = $("graphEmpty");
+	el.textContent = text;
+	el.style.display = "block";
+}
+
+function updateCrossLink(page, dataset) {
+	const state = pageStates[page];
+	const usable = Boolean(dataset && dataset.dimension === 2);
+	state.linkEl.hidden = !usable;
+	if (usable) {
+		state.linkEl.title = page === "table"
+			? "Открыть график выбранного набора данных"
+			: "Открыть таблицу выбранного набора данных";
+	}
+}
+
+async function openLinkedPage(fromPage) {
+	const target = fromPage === "table" ? "graph" : "table";
+	const fromState = pageStates[fromPage];
+	const targetState = pageStates[target];
+	if (!fromState.datasetEl.value) return;
+	targetState.rulesEl.value = fromState.rulesEl.value;
+	targetState.pendingDatasetKey = fromState.datasetEl.value;
+	targetState.pendingStart = fromState.startEl.value || fromState.viewStart || "";
+	await showPage(target);
+}
+
+for (const page of ["table", "graph"]) {
+	const state = pageStates[page];
+	state.rulesEl.onchange = () => loadDatasets(page);
+	state.datasetEl.onchange = () => {
+		state.viewStart = "";
+		loadView(page);
+	};
+	state.startEl.onchange = () => {
+		state.viewStart = state.startEl.value;
+		loadView(page);
+	};
+	state.prevEl.onclick = () => shiftWindow(page, -1);
+	state.nextEl.onclick = () => shiftWindow(page, 1);
+	state.linkEl.onclick = event => {
+		event.preventDefault();
+		openLinkedPage(page);
+	};
+}
+
+function operatorSymbol(operator) {
+	switch (operator) {
+		case "eq": return "=";
+		case "gt": return ">";
+		case "lt": return "<";
+		case "gte": return "≥";
+		case "lte": return "≤";
+		case "neq": return "≠";
+		default: return "";
+	}
+}
+
+function ruleMainText(rule) {
+	if (!rule) return "";
+	const operator = operatorSymbol(rule.operator);
+	if (rule.label && operator) {
+		return rule.label + " " + operator + " " + formatNumber(rule.value);
+	}
+	return rule.label || "";
+}
+
+function tableColorHint(rule) {
+	if (!rule) return "Цвет фона показывает изменение относительно предыдущей даты.";
+	if (rule.better === "lower") return "Зелёный — уменьшение, красный — увеличение.";
+	return "Зелёный — увеличение, красный — уменьшение.";
+}
+
+function graphHint(rule) {
+	if (!rule) return "";
+	if (rule.better === "lower") return "Больше — хуже.";
+	if (rule.better === "higher") return "Меньше — хуже.";
+	return "";
+}
+
+function renderRuleInfo(elementId, rule, hint) {
+	const element = $(elementId);
+	element.innerHTML = "";
+	const main = ruleMainText(rule);
+	if (!main && !hint) return;
+
+	if (main) {
+		const title = document.createElement("div");
+		title.textContent = "Правило: " + main;
+		element.appendChild(title);
+	}
+	if (hint) {
+		const hintElement = document.createElement("div");
+		hintElement.className = "hint";
+		hintElement.textContent = hint;
+		element.appendChild(hintElement);
+	}
+}
+
+function renderTable(data) {
+	renderRuleInfo("tableRule", data.rule, tableColorHint(data.rule));
+
+	const root = $("tableView");
+	root.innerHTML = "";
+
+	if (data.dates.length === 0 || data.objects.length === 0) {
+		root.innerHTML = '<div class="empty-state">Нет данных для этого листа.</div>';
+		return;
+	}
+
+	const wrap = document.createElement("div");
+	wrap.className = "table-wrap";
+	const table = document.createElement("table");
+	table.className = "data";
+
+	const thead = document.createElement("thead");
+	const headRow = document.createElement("tr");
+	const objectHead = document.createElement("th");
+	objectHead.textContent = "Объект";
+	headRow.appendChild(objectHead);
+
+	for (const date of data.dates) {
+		const th = document.createElement("th");
+		th.textContent = date;
+		headRow.appendChild(th);
+	}
+	thead.appendChild(headRow);
+	table.appendChild(thead);
+
+	const tbody = document.createElement("tbody");
+	const better = data.rule && data.rule.better ? data.rule.better : "higher";
+	const lowerIsBetter = better === "lower";
+	const previousColumn = Array.isArray(data.previous_values) ? data.previous_values : null;
+
+	for (let objectIndex = 0; objectIndex < data.objects.length; objectIndex++) {
+		const tr = document.createElement("tr");
+		const nameCell = document.createElement("td");
+		nameCell.textContent = data.objects[objectIndex];
+		tr.appendChild(nameCell);
+
+		let previous = null;
+		if (previousColumn && typeof previousColumn[objectIndex] === "number" && isFinite(previousColumn[objectIndex])) {
+			previous = previousColumn[objectIndex];
+		}
+		for (let dateIndex = 0; dateIndex < data.dates.length; dateIndex++) {
+			const value = data.values[objectIndex][dateIndex];
+			const td = document.createElement("td");
+
+			if (value === null || value === undefined) {
+				td.className = "empty";
+				td.textContent = "—";
+				previous = null;
+			} else if (typeof value === "string") {
+				td.textContent = value;
+				td.className = "text";
+				previous = null;
+			} else {
+				td.textContent = formatNumber(value);
+				if (previous !== null && typeof value === "number" && isFinite(value)) {
+					const delta = value - previous;
+					if (delta !== 0) {
+						const increased = delta > 0;
+						const isGood = lowerIsBetter ? !increased : increased;
+						td.style.background = isGood
+							? "rgba(34,197,94,0.36)"
+							: "rgba(239,68,68,0.36)";
+					}
+				}
+				previous = value;
+			}
+			tr.appendChild(td);
+		}
+		tbody.appendChild(tr);
+	}
+
+	table.appendChild(tbody);
+	wrap.appendChild(table);
+	root.appendChild(wrap);
+}
+
+function renderChart(data) {
+	renderRuleInfo("graphRule", data.rule, graphHint(data.rule));
+	chartData = data;
+
+	const legend = $("legend");
+	legend.innerHTML = "";
+
+	if (data.dates.length === 0 || data.objects.length === 0) {
+		clearChart();
+		showGraphEmpty("Нет данных для этого листа.");
+		return;
+	}
+
+	$("graphEmpty").style.display = "none";
+	visibleObjects = new Set(data.objects);
+
+	for (let objectIndex = 0; objectIndex < data.objects.length; objectIndex++) {
+		const object = data.objects[objectIndex];
+		const color = palette[objectIndex % palette.length];
+
+		const item = document.createElement("label");
+		item.className = "legend-item";
+
+		const checkbox = document.createElement("input");
+		checkbox.type = "checkbox";
+		checkbox.checked = true;
+		checkbox.onchange = () => {
+			if (checkbox.checked) visibleObjects.add(object);
+			else visibleObjects.delete(object);
+			drawChart(data);
+		};
+
+		const colorBox = document.createElement("span");
+		colorBox.className = "legend-color";
+		colorBox.style.background = color;
+
+		const text = document.createElement("span");
+		text.textContent = object;
+
+		item.appendChild(checkbox);
+		item.appendChild(colorBox);
+		item.appendChild(text);
+		legend.appendChild(item);
+	}
+
+	drawChart(data);
+}
+
+function drawChart(data) {
+	const canvas = $("chart");
+	if (!data || data.dates.length === 0 || data.objects.length === 0) {
+		clearChart();
+		return;
+	}
+
+	const visibleIndexes = [];
+	for (let i = 0; i < data.objects.length; i++) {
+		if (visibleObjects.has(data.objects[i])) visibleIndexes.push(i);
+	}
+
+	const width = Math.max(canvas.clientWidth, 600);
+	const height = 460;
+	const dpr = window.devicePixelRatio || 1;
+
+	canvas.width = width * dpr;
+	canvas.height = height * dpr;
+	canvas.style.height = height + "px";
+
+	const ctx = canvas.getContext("2d");
+	ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+	ctx.clearRect(0, 0, width, height);
+
+	const padding = { left: 60, right: 24, top: 24, bottom: 74 };
+	const plotWidth = width - padding.left - padding.right;
+	const plotHeight = height - padding.top - padding.bottom;
+
+	if (visibleIndexes.length === 0) {
+		ctx.fillStyle = "#667785";
+		ctx.font = "14px Segoe UI, Arial";
+		ctx.textAlign = "center";
+		ctx.textBaseline = "middle";
+		ctx.fillText("Все объекты скрыты", width / 2, height / 2);
+		return;
+	}
+
+	let min = Infinity;
+	let max = -Infinity;
+	for (const objectIndex of visibleIndexes) {
+		for (const value of data.values[objectIndex]) {
+			if (typeof value === "number" && isFinite(value)) {
+				min = Math.min(min, value);
+				max = Math.max(max, value);
+			}
+		}
+	}
+
+	if (!isFinite(min) || !isFinite(max)) {
+		ctx.fillStyle = "#667785";
+		ctx.font = "14px Segoe UI, Arial";
+		ctx.textAlign = "center";
+		ctx.textBaseline = "middle";
+		ctx.fillText("Нет числовых значений", width / 2, height / 2);
+		return;
+	}
+
+	if (min === max) { min -= 1; max += 1; }
+
+	const x = index => {
+		if (data.dates.length === 1) return padding.left + plotWidth / 2;
+		return padding.left + index * plotWidth / (data.dates.length - 1);
+	};
+	const y = value => padding.top + (max - value) * plotHeight / (max - min);
+
+	ctx.strokeStyle = "#d9e0e6";
+	ctx.fillStyle = "#667785";
+	ctx.font = "12px Segoe UI, Arial";
+	ctx.textAlign = "right";
+	ctx.textBaseline = "middle";
+
+	for (let i = 0; i <= 5; i++) {
+		const value = min + (max - min) * i / 5;
+		const py = y(value);
+		ctx.beginPath();
+		ctx.moveTo(padding.left, py);
+		ctx.lineTo(width - padding.right, py);
+		ctx.stroke();
+		ctx.fillText(formatNumber(value), padding.left - 10, py);
+	}
+
+	ctx.textAlign = "center";
+	ctx.textBaseline = "top";
+	const step = Math.max(1, Math.ceil(data.dates.length / 12));
+
+	for (let i = 0; i < data.dates.length; i += step) {
+		const px = x(i);
+		ctx.save();
+		ctx.translate(px, height - padding.bottom + 12);
+		ctx.rotate(-Math.PI / 5);
+		ctx.fillText(data.dates[i], 0, 0);
+		ctx.restore();
+	}
+
+	for (const objectIndex of visibleIndexes) {
+		const color = palette[objectIndex % palette.length];
+		ctx.strokeStyle = color;
+		ctx.lineWidth = 2;
+		ctx.beginPath();
+
+		let started = false;
+		for (let dateIndex = 0; dateIndex < data.dates.length; dateIndex++) {
+			const value = data.values[objectIndex][dateIndex];
+			if (typeof value !== "number" || !isFinite(value)) { started = false; continue; }
+			const px = x(dateIndex);
+			const py = y(value);
+			if (!started) { ctx.moveTo(px, py); started = true; }
+			else ctx.lineTo(px, py);
+		}
+		ctx.stroke();
+	}
+}
+
+function clearChart() {
+	chartData = null;
+	visibleObjects = new Set();
+	const canvas = $("chart");
+	const ctx = canvas.getContext("2d");
+	ctx.clearRect(0, 0, canvas.width, canvas.height);
+	$("legend").innerHTML = "";
+}
+
+function formatNumber(value) {
+	if (value === undefined || value === null) return "";
+	if (Number.isInteger(value)) return String(value);
+	return Number(value).toLocaleString("ru-RU", { maximumFractionDigits: 2 });
+}
+
+function escapeHtml(text) {
+	const div = document.createElement("div");
+	div.textContent = text;
+	return div.innerHTML;
+}
+
+window.addEventListener("resize", () => {
+	if (currentPage === "graph" && chartData) drawChart(chartData);
+});
+
+(async function init() {
+	startProgress("table", "Подготовка аналитики");
+	await loadAnalyticsRules();
+	await loadDatasets("table");
+})();
+</script>
+</body>
+</html>

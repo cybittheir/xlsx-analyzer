@@ -1,0 +1,513 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Импорт — XLSX Analyzer</title>
+<style>
+:root {
+	--bg: #f4f6f8;
+	--card: #ffffff;
+	--text: #17212b;
+	--muted: #667785;
+	--line: #d9e0e6;
+	--accent: #2563eb;
+	--header: #111827;
+	--danger: #b91c1c;
+}
+* { box-sizing: border-box; }
+body {
+	margin: 0;
+	font-family: "Segoe UI", Arial, sans-serif;
+	background: var(--bg);
+	color: var(--text);
+}
+.topbar {
+	display: flex;
+	align-items: center;
+	gap: 32px;
+	padding: 0 28px;
+	height: 58px;
+	background: var(--header);
+	color: white;
+}
+.logo { font-size: 19px; font-weight: 700; white-space: nowrap; }
+.version { margin-left: 12px; font-size: 12px; font-weight: 400; color: #94a3b8; white-space: nowrap; }
+.topbar a { color: #cbd5e1; text-decoration: none; font-size: 14px; }
+.topbar a:hover { color: white; }
+main { max-width: 1000px; margin: 26px auto; padding: 0 20px 50px; }
+.card {
+	background: var(--card);
+	border: 1px solid var(--line);
+	border-radius: 10px;
+	padding: 22px;
+	margin-bottom: 20px;
+}
+h1 { margin: 0 0 6px; font-size: 22px; }
+h2 { margin: 0 0 6px; font-size: 18px; }
+.subtitle { margin: 0 0 22px; color: var(--muted); font-size: 14px; }
+.toolbar {
+	display: flex;
+	gap: 18px;
+	align-items: flex-end;
+	flex-wrap: wrap;
+	margin: 16px 0;
+}
+label { font-size: 13px; color: var(--muted); }
+select, input[type="date"], input[type="file"], input[type="text"], input[type="number"], textarea {
+	padding: 8px;
+	border: 1px solid var(--line);
+	border-radius: 7px;
+	background: white;
+	font-size: 14px;
+	max-width: 100%;
+	font-family: inherit;
+}
+select { min-width: 260px; }
+textarea { width: 100%; min-height: 86px; resize: vertical; }
+.grid {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 14px 18px;
+	margin-top: 14px;
+}
+.grid .full { grid-column: 1 / -1; }
+.grid label { display: flex; flex-direction: column; gap: 5px; }
+.grid input, .grid textarea { width: 100%; }
+button.primary, button.danger {
+	padding: 9px 16px;
+	border: 0;
+	border-radius: 7px;
+	color: white;
+	cursor: pointer;
+	font-size: 14px;
+}
+button.primary { background: var(--accent); }
+button.danger { background: var(--danger); }
+button.primary:disabled, button.danger:disabled { opacity: 0.45; cursor: default; }
+.status { margin-top: 14px; font-size: 14px; color: var(--muted); white-space: pre-line; }
+.status.error { color: #b91c1c; }
+.status.ok { color: #15803d; }
+.sheet-list { margin-top: 18px; }
+.sheet { border: 1px solid var(--line); border-radius: 8px; padding: 13px; margin-top: 12px; }
+.sheet h3 { margin: 0 0 10px; font-size: 14px; }
+.mini { overflow: auto; }
+.mini table { border-collapse: collapse; font-size: 12px; }
+.mini td { border: 1px solid var(--line); padding: 4px 8px; white-space: nowrap; }
+.hint { color: var(--muted); font-size: 13px; margin-top: 6px; line-height: 1.5; }
+.storage-hint {
+	padding: 10px 12px;
+	border-left: 4px solid var(--accent);
+	background: #f8fafc;
+	border-radius: 6px;
+	font-size: 14px;
+	color: #334155;
+}
+@media (max-width: 700px) {
+	.grid { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+<div class="topbar">
+	<div class="logo">XLSX Analyzer<span class="version"><!--VERSION--></span></div>
+	<a href="/">← К аналитике</a>
+</div>
+<main>
+	<div class="card">
+		<h1>Импорт исходной таблицы</h1>
+		<p class="subtitle">
+			Загрузите исходный XLSX. Сервер применит правила выбранной таблицы импорта из rules.json,
+			отобранные строки будут сохранены в БД. Для файлов cameras *.xlsx используйте «Рекордеры»,
+			для «Детальный отчет. Целостность видеоархива» — «Камеры» (3D-база для правил аналитики).
+			Повторный импорт за ту же дату заменяет снимок.
+		</p>
+
+		<div class="toolbar">
+			<label>Таблица правил:<br><select id="tableSelect"></select></label>
+			<label>Дата снимка:<br><input type="date" id="date"></label>
+		</div>
+		<div class="hint" id="sheetHint"></div>
+
+		<div class="toolbar">
+			<input type="file" id="file" accept=".xlsx">
+			<button class="primary" id="previewBtn">Предпросмотр листов</button>
+			<button class="primary" id="importBtn" disabled>Импортировать</button>
+		</div>
+
+		<div class="status" id="status"></div>
+		<div class="sheet-list" id="preview"></div>
+	</div>
+
+	<div class="card">
+		<h2>Очистка данных</h2>
+		<p class="subtitle">Удаляет все импортированные снимки с датой строго раньше выбранной. Действие необратимо.</p>
+		<div class="storage-hint" id="storageHint">Загрузка сведений о хранилище...</div>
+		<div class="toolbar">
+			<label>Удалить данные до даты:<br><input type="date" id="cleanupDate"></label>
+			<button class="danger" id="cleanupBtn" disabled>Очистить</button>
+		</div>
+		<div class="status" id="cleanupStatus"></div>
+	</div>
+
+	<div class="card">
+		<h2>Настройки веб-сервера</h2>
+		<p class="subtitle">
+			Хранятся в <code>web.json</code> и применяются без перезапуска, кроме
+			<code>listen</code> и <code>database</code> — они вступают в силу после перезапуска сервера.
+		</p>
+		<div class="grid">
+			<label>Адрес прослушивания (listen)
+				<input type="text" id="setListen" placeholder="0.0.0.0:8080">
+			</label>
+			<label>Путь к базе данных (database)
+				<input type="text" id="setDatabase" placeholder="data/analyzer.db">
+			</label>
+			<label class="full">Папка архива исходников (archive_dir, пусто — отключить)
+				<input type="text" id="setArchiveDir" placeholder="archive">
+			</label>
+			<label class="full">Разрешённые IP и CIDR для импорта (по одному в строке)
+				<textarea id="setAllowedIPs" placeholder="127.0.0.1&#10;::1"></textarea>
+			</label>
+			<label>Максимальный размер файла, МБ (max_upload_mb)
+				<input type="number" id="setMaxUpload" min="1" step="1">
+			</label>
+		</div>
+		<div class="toolbar">
+			<button class="primary" id="saveSettingsBtn">Сохранить настройки</button>
+		</div>
+		<div class="status" id="settingsStatus"></div>
+	</div>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+let tables = [];
+let storageStats = null;
+let cleanupDateTouched = false;
+
+$("date").value = new Date().toISOString().slice(0, 10);
+
+function setStatus(id, text, cls) {
+	const el = $(id);
+	el.textContent = text;
+	el.className = "status" + (cls ? " " + cls : "");
+}
+
+function formatBytes(bytes) {
+	if (!bytes) return "0 Б";
+	const units = ["Б", "КБ", "МБ", "ГБ"];
+	let value = bytes;
+	let unit = 0;
+	while (value >= 1024 && unit < units.length - 1) {
+		value /= 1024;
+		unit++;
+	}
+	return value.toLocaleString("ru-RU", { maximumFractionDigits: 1 }) + " " + units[unit];
+}
+
+async function loadTables() {
+	try {
+		const response = await fetch("/api/tables");
+		if (!response.ok) {
+			setStatus("status", await response.text(), "error");
+			return;
+		}
+		tables = await response.json();
+	} catch (e) {
+		setStatus("status", "Сервер недоступен.", "error");
+		return;
+	}
+
+	const select = $("tableSelect");
+	select.innerHTML = "";
+	for (const table of tables) {
+		const option = document.createElement("option");
+		option.value = table.id;
+		const name = table.title ? table.title + " (" + table.id + ")" : table.id;
+		option.textContent = name + " — " + table.rules + " " + rulesWord(table.rules);
+		select.appendChild(option);
+	}
+	updateHint();
+	$("importBtn").disabled = tables.length === 0;
+}
+
+function rulesWord(count) {
+	const mod10 = count % 10;
+	const mod100 = count % 100;
+	if (mod10 === 1 && mod100 !== 11) return "правило";
+	if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return "правила";
+	return "правил";
+}
+
+function updateHint() {
+	const table = tables.find(t => t.id === $("tableSelect").value);
+	if (!table) {
+		$("sheetHint").textContent = "";
+		return;
+	}
+	const parts = [];
+	if (table.description) parts.push(table.description);
+	parts.push("Исходный лист: " + table.source_sheet + ".");
+	$("sheetHint").textContent = parts.join(" ");
+}
+
+$("tableSelect").onchange = updateHint;
+
+$("previewBtn").onclick = async () => {
+	const file = $("file").files[0];
+	if (!file) {
+		setStatus("status", "Выберите XLSX-файл.", "error");
+		return;
+	}
+
+	const form = new FormData();
+	form.append("file", file);
+	setStatus("status", "Чтение файла...");
+
+	let response;
+	try {
+		response = await fetch("/api/preview", { method: "POST", body: form });
+	} catch (e) {
+		setStatus("status", "Сервер недоступен.", "error");
+		return;
+	}
+
+	if (!response.ok) {
+		setStatus("status", await response.text(), "error");
+		return;
+	}
+
+	renderPreview(await response.json());
+	setStatus("status", "Файл прочитан. Проверьте листы и нажмите «Импортировать».");
+};
+
+$("importBtn").onclick = async () => {
+	const file = $("file").files[0];
+	const table = $("tableSelect").value;
+	const date = $("date").value;
+
+	if (!file || !table || !date) {
+		setStatus("status", "Выберите файл, таблицу правил и дату.", "error");
+		return;
+	}
+
+	const form = new FormData();
+	form.append("file", file);
+	form.append("table", table);
+	form.append("date", date);
+
+	setStatus("status", "Обработка и импорт...");
+	$("importBtn").disabled = true;
+
+	let response;
+	try {
+		response = await fetch("/api/import", { method: "POST", body: form });
+	} catch (e) {
+		setStatus("status", "Сервер недоступен.", "error");
+		$("importBtn").disabled = false;
+		return;
+	}
+
+	if (!response.ok) {
+		setStatus("status", await response.text(), "error");
+		$("importBtn").disabled = false;
+		return;
+	}
+
+	const summary = await response.json();
+	const lines = [
+		"Импорт выполнен.",
+		"Таблица правил: " + summary.table,
+		"Исходный лист: " + summary.source_sheet + " (строк: " + summary.source_rows + ")",
+		"Сохранено листов: " + summary.sheets.length + ", строк: " + summary.rows
+	];
+	if (summary.sheets.length > 0) {
+		lines.push("Листы: " + summary.sheets.join(", "));
+	}
+	if (summary.skipped && summary.skipped.length > 0) {
+		lines.push("Пропущено: " + summary.skipped.join("; "));
+	}
+	setStatus("status", lines.join("\n"), "ok");
+	$("importBtn").disabled = false;
+	loadStorage();
+};
+
+async function loadStorage() {
+	try {
+		const response = await fetch("/api/storage");
+		if (!response.ok) {
+			setStatus("cleanupStatus", await response.text(), "error");
+			return;
+		}
+		storageStats = await response.json();
+	} catch (e) {
+		setStatus("cleanupStatus", "Сервер недоступен.", "error");
+		return;
+	}
+
+	if (storageStats.batches > 0) {
+		$("storageHint").textContent =
+			"Статистика хранится с " + storageStats.earliest_date +
+			" по " + storageStats.latest_date +
+			". Снимков: " + storageStats.batches +
+			", строк: " + storageStats.rows +
+			", размер БД: " + formatBytes(storageStats.database_bytes) + ".";
+		$("cleanupBtn").disabled = false;
+		if (!cleanupDateTouched && !$("cleanupDate").value) {
+			$("cleanupDate").value = storageStats.earliest_date;
+		}
+	} else {
+		$("storageHint").textContent = "Импортированных данных пока нет.";
+		$("cleanupBtn").disabled = true;
+	}
+}
+
+$("cleanupDate").addEventListener("input", () => { cleanupDateTouched = true; });
+
+$("cleanupBtn").onclick = async () => {
+	const date = $("cleanupDate").value;
+	if (!date) {
+		setStatus("cleanupStatus", "Выберите дату.", "error");
+		return;
+	}
+	if (!confirm("Удалить все данные с датой раньше " + date + "? Действие необратимо.")) {
+		return;
+	}
+
+	setStatus("cleanupStatus", "Очистка...");
+	$("cleanupBtn").disabled = true;
+
+	let response;
+	try {
+		response = await fetch("/api/cleanup", {
+			method: "POST",
+			headers: { "Content-Type": "application/json" },
+			body: JSON.stringify({ date: date })
+		});
+	} catch (e) {
+		setStatus("cleanupStatus", "Сервер недоступен.", "error");
+		$("cleanupBtn").disabled = false;
+		return;
+	}
+
+	if (!response.ok) {
+		setStatus("cleanupStatus", await response.text(), "error");
+		$("cleanupBtn").disabled = false;
+		return;
+	}
+
+	const result = await response.json();
+	setStatus(
+		"cleanupStatus",
+		"Удалено снимков: " + result.deleted_batches + ", строк: " + result.deleted_rows + ".\n" +
+		(result.stats.batches > 0
+			? "Оставшиеся данные: с " + result.stats.earliest_date + " по " + result.stats.latest_date +
+			  ", размер БД: " + formatBytes(result.stats.database_bytes) + "."
+			: "База данных пуста."),
+		"ok"
+	);
+	cleanupDateTouched = false;
+	$("cleanupDate").value = "";
+	loadStorage();
+};
+
+async function loadSettings() {
+	let data;
+	try {
+		const response = await fetch("/api/settings");
+		if (!response.ok) {
+			setStatus("settingsStatus", await response.text(), "error");
+			return;
+		}
+		data = await response.json();
+	} catch (e) {
+		setStatus("settingsStatus", "Сервер недоступен.", "error");
+		return;
+	}
+	$("setListen").value = data.listen || "";
+	$("setDatabase").value = data.database || "";
+	$("setArchiveDir").value = data.archive_dir || "";
+	$("setAllowedIPs").value = (data.import_allowed_ips || []).join("\n");
+	$("setMaxUpload").value = data.max_upload_mb || 64;
+}
+
+$("saveSettingsBtn").onclick = async () => {
+	const payload = {
+		listen: $("setListen").value.trim(),
+		database: $("setDatabase").value.trim(),
+		archive_dir: $("setArchiveDir").value.trim(),
+		import_allowed_ips: $("setAllowedIPs").value.split(/\r?\n/).map(s => s.trim()).filter(Boolean),
+		max_upload_mb: parseInt($("setMaxUpload").value, 10) || 0
+	};
+
+	setStatus("settingsStatus", "Сохранение...");
+	$("saveSettingsBtn").disabled = true;
+
+	let response;
+	try {
+		response = await fetch("/api/settings", {
+			method: "PUT",
+			headers: { "Content-Type": "application/json" },
+			body: JSON.stringify(payload)
+		});
+	} catch (e) {
+		setStatus("settingsStatus", "Сервер недоступен.", "error");
+		$("saveSettingsBtn").disabled = false;
+		return;
+	}
+
+	if (!response.ok) {
+		setStatus("settingsStatus", await response.text(), "error");
+		$("saveSettingsBtn").disabled = false;
+		return;
+	}
+
+	const result = await response.json();
+	let text = result.message || "Настройки сохранены.";
+	if (result.restart_required && result.restart_required.length > 0) {
+		text += "\nДля применения изменений (" + result.restart_required.join(", ") + ") перезапустите сервер.";
+	}
+	setStatus("settingsStatus", text, "ok");
+	$("saveSettingsBtn").disabled = false;
+	loadSettings();
+};
+
+function renderPreview(sheets) {
+	const root = $("preview");
+	root.innerHTML = "";
+	for (const sheet of sheets) {
+		const div = document.createElement("div");
+		div.className = "sheet";
+
+		const title = document.createElement("h3");
+		title.textContent = sheet.name;
+		div.appendChild(title);
+
+		const mini = document.createElement("div");
+		mini.className = "mini";
+		const table = document.createElement("table");
+
+		for (const row of sheet.rows) {
+			const tr = document.createElement("tr");
+			for (const cell of row) {
+				const td = document.createElement("td");
+				td.textContent = cell;
+				tr.appendChild(td);
+			}
+			table.appendChild(tr);
+		}
+
+		mini.appendChild(table);
+		div.appendChild(mini);
+		root.appendChild(div);
+	}
+}
+
+loadTables();
+loadStorage();
+loadSettings();
+</script>
+</body>
+</html>

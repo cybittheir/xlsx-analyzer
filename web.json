@@ -1,0 +1,10 @@
+{
+  "listen": "0.0.0.0:8080",
+  "database": "data/analyzer.db",
+  "archive_dir": "archive",
+  "import_allowed_ips": [
+    "127.0.0.1",
+    "::1"
+  ],
+  "max_upload_mb": 64
+}
